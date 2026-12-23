@@ -1,0 +1,31 @@
+# 純前端靜態網站，沒有建置步驟：原始檔即部署檔，所以這裡不排除 dist/build
+
+# 套件（之後若加入 npm 測試或工具）
+node_modules/
+
+# 測試用的私人資料：真實菜單照片、從 App 匯出的餐廳 JSON
+tests/private/
+menu-restaurants-*.json
+
+# 金鑰與本機設定（API Key 只該存在瀏覽器，不可進版控）
+.env
+.env.*
+*.local.json
+.claude/settings.local.json
+
+# 記錄檔
+*.log
+npm-debug.log*
+
+# 作業系統
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 編輯器
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*~

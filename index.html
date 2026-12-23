@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>旅遊工具箱</title>
+  <meta name="description" content="出國旅遊工具箱：拍菜單由 AI 翻譯並換算台幣、存成餐廳後點餐給店員看、匯率換算。">
+  <meta name="theme-color" content="#f6efe2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="version.js"></script>
+  <script type="module" src="assets/app.js"></script>
+</head>
+<body>
+  <header class="top">
+      <svg class="scenery" viewBox="0 0 800 132" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <filter id="wobble"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+          <filter id="wash" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="3" seed="8"/><feDisplacementMap in="SourceGraphic" scale="7"/><feGaussianBlur stdDeviation=".6"/></filter>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe1e6" stop-opacity="0"/><stop offset=".55" stop-color="#d8e7e4" stop-opacity=".55"/><stop offset="1" stop-color="#f3e2c4" stop-opacity=".6"/></linearGradient>
+        </defs>
+        <rect width="800" height="132" fill="url(#sky)"/>
+        <!-- 水彩色塊 -->
+        <g filter="url(#wash)" opacity=".85">
+          <circle cx="690" cy="36" r="17" fill="#f2c46b" opacity=".55"/>
+          <path d="M0 92 C80 70 150 74 230 86 S390 66 470 80 S650 64 800 82 V132 H0Z" fill="#b8c99b" opacity=".55"/>
+          <path d="M0 132 V110 C60 98 120 100 190 108 S330 96 420 104 S600 94 800 106 V132Z" fill="#94ad72" opacity=".55"/>
+          <path d="M0 106 C40 102 80 103 120 106 V132 H0Z" fill="#8fb4c6" opacity=".55"/>
+          <rect x="452" y="68" width="22" height="40" fill="#f1dfbf"/>
+          <rect x="482" y="84" width="34" height="24" fill="#f3e5c9"/>
+          <rect x="524" y="80" width="28" height="28" fill="#efdcbb"/>
+          <rect x="560" y="88" width="30" height="20" fill="#f3e5c9"/>
+          <path d="M448 68 L463 50 L478 68Z" fill="#c8714b" opacity=".85"/>
+          <path d="M478 84 L499 70 L520 84Z" fill="#c8714b" opacity=".8"/>
+          <path d="M520 80 L538 66 L556 80Z" fill="#d48760" opacity=".8"/>
+          <path d="M556 88 L575 76 L594 88Z" fill="#c8714b" opacity=".8"/>
+          <path d="M600 108 V90 A20 20 0 0 1 640 90 V108Z" fill="#f1e1c4"/>
+          <path d="M604 90 A16 16 0 0 1 636 90Z" fill="#9fb9c6" opacity=".8"/>
+          <path d="M300 108 C296 88 300 70 306 56 C312 70 316 88 312 108Z" fill="#6f8a4f" opacity=".75"/>
+          <path d="M322 108 C319 92 322 78 327 68 C332 78 335 92 331 108Z" fill="#6f8a4f" opacity=".7"/>
+          <path d="M690 110 C686 92 690 76 695 64 C700 76 704 92 700 110Z" fill="#6f8a4f" opacity=".7"/>
+          <path d="M150 104 C146 90 149 78 154 70 C159 78 162 90 158 104Z" fill="#6f8a4f" opacity=".65"/>
+        </g>
+        <!-- 墨線 -->
+        <g filter="url(#wobble)" fill="none" stroke="#5a4c40" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="690" cy="36" r="15" stroke-width="1.1" opacity=".6"/>
+          <path d="M0 92 C80 70 150 74 230 86 S390 66 470 80 S650 64 800 82" opacity=".55"/>
+          <path d="M0 110 C60 98 120 100 190 108 S330 96 420 104 S600 94 800 106"/>
+          <path d="M8 116 q8 -3 16 0 t16 0 M40 122 q8 -3 16 0 t16 0 M72 115 q8 -3 16 0" stroke="#4f7d96" opacity=".7" stroke-width="1.1"/>
+          <path d="M452 108 V68 M474 108 V68 M448 68 L463 50 L478 68 M460 78 h6 v8 h-6z"/>
+          <path d="M482 108 V84 h34 V108 M478 84 L499 70 L520 84 M492 92 h5 v7 h-5z M504 92 h5 v7 h-5z"/>
+          <path d="M524 108 V80 h28 V108 M520 80 L538 66 L556 80 M534 90 h6 v8 h-6z"/>
+          <path d="M560 108 V88 h30 V108 M556 88 L575 76 L594 88 M570 96 h6 v12"/>
+          <path d="M600 108 V90 A20 20 0 0 1 640 90 V108 M620 70 v-8 M617 65 h6 M604 90 h32"/>
+          <path d="M300 108 C296 88 300 70 306 56 C312 70 316 88 312 108 M306 64 v40" stroke-width="1.2"/>
+          <path d="M322 108 C319 92 322 78 327 68 C332 78 335 92 331 108" stroke-width="1.2"/>
+          <path d="M690 110 C686 92 690 76 695 64 C700 76 704 92 700 110" stroke-width="1.2"/>
+          <path d="M150 104 C146 90 149 78 154 70 C159 78 162 90 158 104" stroke-width="1.2"/>
+          <path d="M210 40 q5 -5 10 0 q5 -5 10 0 M238 30 q4 -4 8 0 q4 -4 8 0 M560 26 q4 -4 8 0 q4 -4 8 0" stroke-width="1.2" opacity=".75"/>
+          <path d="M40 60 c10 -8 30 -8 40 0 c6 -6 20 -6 26 2 h-66z M360 44 c8 -6 24 -6 32 0 c5 -5 16 -5 20 2 h-52z" stroke-width="1" opacity=".45"/>
+        </g>
+      </svg>
+    <div class="wrap top-inner">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
+        <div>
+          <h1>旅遊工具箱 <span class="ver" id="verTag"></span></h1>
+          <p class="sub" id="topSub">菜單翻譯・點餐・匯率</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="btnSettings" type="button" aria-label="設定" title="設定">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 翻譯 -->
+    <section class="tab" id="tab-scan" data-tab="scan">
+      <div class="notice" id="keyNotice" hidden>
+        <span id="keyNoticeText">尚未設定 API Key，翻譯功能需要它。</span>
+        <button class="btn small" type="button" data-open-settings>設定</button>
+      </div>
+
+      <section class="card">
+        <div class="sec-head">
+          <h2>菜單照片 <span class="count" id="photoCount">0</span></h2>
+          <button class="link danger" id="btnClearPhotos" type="button" hidden>全部移除</button>
+        </div>
+        <div class="photos" id="photoGrid"></div>
+        <div class="row">
+          <label class="btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg>拍照
+            <input type="file" id="inCamera" accept="image/*" capture="environment" hidden>
+          </label>
+          <label class="btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-image"/></svg>相簿
+            <input type="file" id="inGallery" accept="image/*" multiple hidden>
+          </label>
+        </div>
+        <p class="hint">同一家餐廳的多頁菜單可以一起加入。電腦可直接拖曳圖片或 Ctrl+V 貼上。</p>
+
+        <div class="grid2">
+          <label class="field"><span>菜單語言</span><select id="scanLang"></select></label>
+          <label class="field"><span>幣別</span><select id="scanCur"></select></label>
+        </div>
+        <button class="btn primary block" id="btnTranslate" type="button">AI 翻譯菜單</button>
+        <div class="progress" id="scanProgress" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="scanStatus">準備照片…</span>
+          <button class="link" id="btnCancelScan" type="button">取消</button>
+        </div>
+        <p class="err-box" id="scanError" role="alert" hidden></p>
+      </section>
+
+      <section id="scanResult" hidden>
+        <div class="card">
+          <div class="res-head">
+            <div class="grow">
+              <h2 id="resName"></h2>
+              <p class="hint" id="resMeta"></p>
+            </div>
+            <label class="field inline"><span>幣別</span><select id="resCur"></select></label>
+          </div>
+          <p class="notes" id="resNotes" hidden></p>
+          <div class="row end">
+            <button class="btn ghost" id="btnDiscard" type="button">清除結果</button>
+            <button class="btn primary" id="btnSave" type="button">存成餐廳</button>
+          </div>
+        </div>
+        <div id="resItems"></div>
+      </section>
+    </section>
+
+    <!-- 餐廳 -->
+    <section class="tab" id="tab-rest" data-tab="rest" hidden>
+      <div id="restListView">
+        <div class="sec-head">
+          <h2>我的餐廳 <span class="count" id="restCount">0</span></h2>
+        </div>
+        <div class="list" id="restList"></div>
+        <div class="empty" id="restEmpty">
+          <p>還沒有餐廳。</p>
+          <p class="hint">在「翻譯」拍菜單翻譯後，按「存成餐廳」就會出現在這裡。</p>
+        </div>
+      </div>
+      <div id="restDetail" hidden></div>
+    </section>
+
+    <!-- 點餐 -->
+    <section class="tab" id="tab-order" data-tab="order" hidden>
+      <div class="card order-top">
+        <label class="field"><span>餐廳</span><select id="orderRest"></select></label>
+        <input type="search" id="orderFilter" class="search" placeholder="搜尋品項（中文或原文）">
+      </div>
+      <div id="orderMenu"></div>
+      <div class="card" id="orderNoteCard" hidden>
+        <label class="field">
+          <span>整體備註（寫中文，會自動翻譯）</span>
+          <textarea id="orderNote" rows="2" placeholder="例如：我們要分開結帳、全部不要香菜"></textarea>
+        </label>
+        <p class="tr" data-tr="__order"></p>
+      </div>
+      <div class="empty" id="orderEmpty">
+        <p>請先選擇餐廳。</p>
+        <p class="hint">餐廳來自「翻譯」頁存下的菜單。</p>
+      </div>
+      <div class="orderbar" id="orderBar" hidden>
+        <div class="wrap orderbar-inner">
+          <div class="sum">
+            <div class="sum-main" id="sumMain"></div>
+            <div class="sum-sub" id="sumSub"></div>
+          </div>
+          <button class="link danger" id="btnClearOrder" type="button">清空</button>
+          <button class="btn primary" id="btnWaiter" type="button" title="翻成當地語言、全螢幕顯示，把手機拿給店員看就能點餐">出示點餐單</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 匯率 -->
+    <section class="tab" id="tab-fx" data-tab="fx" hidden>
+      <section class="card">
+        <h2>匯率換算</h2>
+        <div class="fx">
+          <div class="fx-row">
+            <select id="fxCur" aria-label="外幣"></select>
+            <input id="fxAmount" inputmode="decimal" placeholder="0" autocomplete="off">
+          </div>
+          <div class="swap" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-swap"/></svg></div>
+          <div class="fx-row">
+            <span class="fx-code" id="fxTwdLabel">TWD</span>
+            <input id="fxTwd" inputmode="decimal" placeholder="0" autocomplete="off">
+          </div>
+        </div>
+        <p class="hint" id="fxRateLine"></p>
+        <div class="row">
+          <button class="btn small" id="fxRefresh" type="button">更新匯率</button>
+          <span class="hint" id="fxUpdated"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>速查表</h2>
+        <div class="tablewrap"><table class="fxtable" id="fxTable"></table></div>
+      </section>
+
+      <details class="card fold">
+        <summary><h2>自訂匯率與手續費</h2></summary>
+        <p class="hint">用換匯水單或刷卡的實際匯率時可以自訂。留空則使用線上匯率。</p>
+        <div class="grid2">
+          <label class="field"><span id="fxCustomLabel">1 外幣 = ? 台幣</span><input id="fxCustom" inputmode="decimal" placeholder="使用線上匯率"></label>
+          <label class="field"><span>加計手續費 %（海外刷卡約 1.5）</span><input id="fxFee" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <p class="hint">手續費會套用到所有台幣換算（菜單、點餐、匯率）。</p>
+      </details>
+    </section>
+
+    <footer class="foot">
+      <p>翻譯由 AI 產生，可能有誤，對食物過敏請直接向店員確認。匯率來源：ExchangeRate-API。</p>
+      <p id="verFoot"></p>
+    </footer>
+  </main>
+
+  <nav class="tabbar" aria-label="功能">
+    <div class="wrap tabbar-inner">
+      <button type="button" data-go="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg><span>翻譯</span></button>
+      <button type="button" data-go="rest"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-store"/></svg><span>餐廳</span></button>
+      <button type="button" data-go="order"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg><span>點餐</span><b class="badge" id="orderBadge" hidden></b></button>
+      <button type="button" data-go="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-coin"/></svg><span>匯率</span></button>
+    </div>
+  </nav>
+
+  <!-- 設定 -->
+  <dialog id="dlgSettings" class="sheet">
+    <form method="dialog" class="sheet-body">
+      <div class="sheet-head"><h2>設定</h2><button class="icon-btn" value="close" aria-label="關閉">✕</button></div>
+
+      <h3>AI 翻譯</h3>
+      <label class="field"><span>服務商</span><select id="setProvider"></select></label>
+      <label class="field">
+        <span id="setKeyLabel">API Key</span>
+        <div class="text-row">
+          <input id="setKey" type="password" autocomplete="off" spellcheck="false">
+          <button class="btn small" id="btnShowKey" type="button">顯示</button>
+        </div>
+      </label>
+      <label class="field"><span>模型</span><select id="setModel"></select></label>
+      <label class="field" id="setModelCustomWrap" hidden><span>模型 ID</span><input id="setModelCustom" autocomplete="off" spellcheck="false" placeholder="例如 gpt-6.2-sol"></label>
+      <div class="row">
+        <button class="btn small" id="btnTestKey" type="button">測試連線</button>
+        <span class="hint" id="testMsg"></span>
+      </div>
+      <p class="hint">到 <a id="setKeyLink" href="#" target="_blank" rel="noopener">API Key 頁面</a> 建立 Key。Key 只存在這台裝置的瀏覽器，照片直接傳給該服務商，不經過其他伺服器。建議為這個工具另建一把 Key 並設定每月用量上限。兩家的 Key 分開保存，切換服務商不會遺失。</p>
+
+      <h3>資料</h3>
+      <p class="hint">餐廳與點餐資料只存在這個瀏覽器。換手機前可先匯出（不含照片）。</p>
+      <div class="row">
+        <button class="btn small" id="btnExport" type="button">匯出餐廳</button>
+        <label class="btn small">匯入餐廳<input type="file" id="inImport" accept="application/json,.json" hidden></label>
+        <button class="link danger" id="btnReset" type="button">清除全部資料</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 存成餐廳 -->
+  <dialog id="dlgSave" class="sheet">
+    <form method="dialog" class="sheet-body" id="saveForm">
+      <div class="sheet-head"><h2>存成餐廳</h2><button class="icon-btn" value="cancel" aria-label="關閉">✕</button></div>
+      <div class="seg">
+        <label><input type="radio" name="saveMode" value="new" checked> 新餐廳</label>
+        <label><input type="radio" name="saveMode" value="append"> 加入既有餐廳</label>
+      </div>
+      <div id="saveNew">
+        <label class="field"><span>餐廳名稱</span><input id="saveName" placeholder="例如：一蘭 道頓堀店"></label>
+        <label class="field"><span>備註（地點、營業時間…）</span><input id="saveMemo"></label>
+      </div>
+      <div id="saveAppend" hidden>
+        <label class="field"><span>加入到</span><select id="saveTarget"></select></label>
+        <p class="hint">品項會加在原本菜單後面，照片也會一起保存。</p>
+      </div>
+      <div class="row end">
+        <button class="btn ghost" value="cancel">取消</button>
+        <button class="btn primary" id="btnSaveOk" value="ok">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 編輯品項 -->
+  <dialog id="dlgItem" class="sheet">
+    <form method="dialog" class="sheet-body" id="itemForm">
+      <div class="sheet-head"><h2 id="itemTitle">編輯品項</h2><button class="icon-btn" value="cancel" aria-label="關閉">✕</button></div>
+      <div class="grid2">
+        <label class="field"><span>中文名稱</span><input name="name_zh"></label>
+        <label class="field"><span>原文名稱（給店員看）</span><input name="name_original"></label>
+        <label class="field"><span>規格（中文）</span><input name="variant_zh" placeholder="例如：大碗"></label>
+        <label class="field"><span>規格（原文）</span><input name="variant_original"></label>
+        <label class="field"><span>價格（原幣）</span><input name="price" inputmode="decimal" placeholder="空白表示時價"></label>
+        <label class="field"><span>分類</span><input name="category_zh" list="catList"></label>
+      </div>
+      <label class="field"><span>說明</span><input name="description_zh"></label>
+      <label class="field"><span>標籤（以逗號分隔）</span><input name="tags" placeholder="推薦, 辣"></label>
+      <datalist id="catList"></datalist>
+      <div class="row end">
+        <button class="link danger" id="btnItemDel" value="delete" type="submit">刪除品項</button>
+        <span class="grow"></span>
+        <button class="btn ghost" value="cancel">取消</button>
+        <button class="btn primary" value="ok">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 出示點餐單（給店員看） -->
+  <dialog id="dlgWaiter" class="waiter">
+    <div class="waiter-body" id="waiterBody"></div>
+    <form method="dialog" class="waiter-foot">
+      <button class="btn" value="close">關閉</button>
+    </form>
+  </dialog>
+
+  <!-- 看照片 -->
+  <dialog id="dlgPhoto" class="viewer">
+    <form method="dialog"><button class="icon-btn close" value="close" aria-label="關閉">✕</button></form>
+    <img id="viewerImg" alt="菜單照片">
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="drop" id="drop" hidden><p>放開以加入菜單照片</p></div>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 32 32"><rect x="12" y="4" width="8" height="5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5" y="8" width="22" height="19" rx="4" fill="currentColor"/><path d="M11 8v19M21 8v19" stroke="var(--bg)" stroke-width="1.6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="2" fill="currentColor"/><path d="M4 18l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8M10 20v-4.5h4V20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h6M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1 2.9.9 2.9 2.2-1.2 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6v1.8M12 16.2V18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+</body>
+</html>

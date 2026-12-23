@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>TravelKit 整合測試</title>
+  <style>
+    body { margin: 0; font: 14px/1.5 system-ui, sans-serif; }
+    iframe { width: 390px; height: 844px; border: 0; display: block; }
+    #log { padding: 8px; white-space: pre-wrap; }
+    .fail { color: #b4232f; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <!--
+    以模擬的 Claude API 回應走完整流程：加入照片 → 翻譯 → 存成餐廳 → 點餐 → 備註翻譯 → 給店員看 → 匯率
+    用法：python -m http.server 8790 --bind 127.0.0.1，開啟 http://127.0.0.1:8790/tests/e2e.html
+    ?shot=scan|rest|order|waiter|fx：測試完停在該畫面（供 headless 截圖），不帶參數則顯示測試紀錄
+    測試會清除這個網址下的 tk.* 資料。
+  -->
+  <iframe id="app"></iframe>
+  <div id="log"></div>
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    const shot = params.get('shot');
+    const out = [];
+    let failed = 0;
+    const log = (s) => { out.push(s); document.getElementById('log').textContent = out.join('\n'); };
+    const check = (ok, name, detail = '') => { if (!ok) failed++; log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    async function until(fn, ms = 15000) {
+      const t0 = Date.now();
+      while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await sleep(100); }
+      return null;
+    }
+
+    const MENU = {
+      restaurant_name: 'ラーメン一番', language: 'ja', currency: 'JPY', extra_percent: 0, notes_zh: '價格皆含稅。',
+      items: [
+        { category_original: 'ラーメン', category_zh: '拉麵', name_original: '豚骨ラーメン', name_zh: '豚骨拉麵', variant_original: '', variant_zh: '', description_zh: '濃郁豬骨湯頭，細麵', price: 980, price_text: '¥980', tags: ['人氣', '推薦'] },
+        { category_original: 'ラーメン', category_zh: '拉麵', name_original: '辛味噌ラーメン', name_zh: '辣味噌拉麵', variant_original: '大盛り', variant_zh: '大碗', description_zh: '', price: 1180, price_text: '¥1,180', tags: ['辣'] },
+        { category_original: 'ドリンク', category_zh: '飲料', name_original: '生ビール', name_zh: '生啤酒', variant_original: '', variant_zh: '', description_zh: '', price: 550, price_text: '¥550', tags: ['含酒精'] },
+        { category_original: 'ドリンク', category_zh: '飲料', name_original: '本日のおすすめ', name_zh: '今日推薦', variant_original: '', variant_zh: '', description_zh: '', price: null, price_text: '時価', tags: [] },
+      ],
+    };
+
+    const requests = [];
+    function sse(model, text) {
+      const ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+      return ev('message_start', { message: { id: 'msg_test', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } })
+        + ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
+        + text.match(/[\s\S]{1,200}/g).map((c) => ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: c } })).join('')
+        + ev('content_block_stop', { index: 0 })
+        + ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 100 } })
+        + ev('message_stop', {});
+    }
+    function mockFetch(realFetch) {
+      return async (input, init = {}) => {
+        const url = typeof input === 'string' ? input : input.url;
+        const AI_HOSTS = ['https://generativelanguage.googleapis.com/', 'https://api.openai.com/', 'https://api.anthropic.com/'];
+        if (!AI_HOSTS.some((h) => url.startsWith(h))) return realFetch(input, init);
+        const headers = Object.fromEntries(new Headers(init.headers || {}).entries());
+        const body = init.body ? JSON.parse(init.body) : null;
+        requests.push({ url, headers, body });
+        const json = (o) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+        if (url.includes('/models/')) return json({ id: url.split('/').pop(), object: 'model', type: 'model' });
+        if (url.startsWith('https://generativelanguage.googleapis.com/')) {
+          // Gemini Interactions API
+          const done = (text) => ({ id: 'v1_t', object: 'interaction', status: 'completed',
+            steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] });
+          if (body.stream) {
+            const ev = (o) => `event: ${o.event_type}\ndata: ${JSON.stringify(o)}\n\n`;
+            const s = JSON.stringify(MENU).match(/[\s\S]{1,200}/g).map((t) => ev({ event_type: 'step.delta', index: 0, delta: { type: 'text', text: t } })).join('')
+              + ev({ event_type: 'interaction.completed', interaction: { id: 'v1_t', status: 'completed' } }) + 'event: done\ndata: [DONE]\n\n';
+            return new Response(s, { headers: { 'content-type': 'text/event-stream' } });
+          }
+          const texts = JSON.parse(body.input[0].text);
+          return json(done(JSON.stringify({ translations: texts.map((t) => `［日］${t}`) })));
+        }
+        if (url.startsWith('https://api.openai.com/')) {
+          // OpenAI Responses API
+          const done = (text) => ({ id: 'resp_t', object: 'response', status: 'completed',
+            output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }] });
+          if (body.stream) {
+            const text = JSON.stringify(MENU);
+            const ev = (o) => `event: ${o.type}\ndata: ${JSON.stringify(o)}\n\n`;
+            const s = text.match(/[\s\S]{1,200}/g).map((d) => ev({ type: 'response.output_text.delta', delta: d })).join('')
+              + ev({ type: 'response.completed', response: done(text) });
+            return new Response(s, { headers: { 'content-type': 'text/event-stream' } });
+          }
+          const texts = JSON.parse(body.input[0].content[0].text);
+          return json(done(JSON.stringify({ translations: texts.map((t) => `［日］${t}`) })));
+        }
+        // Anthropic Messages API
+        if (body.stream) return new Response(sse(body.model, JSON.stringify(MENU)), { headers: { 'content-type': 'text/event-stream' } });
+        const texts = JSON.parse(body.messages[0].content);
+        return json({
+          id: 'msg_t2', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+          content: [{ type: 'text', text: JSON.stringify({ translations: texts.map((t) => `［日］${t}`) }) }],
+        });
+      };
+    }
+
+    async function run() {
+      Object.keys(localStorage).filter((k) => k.startsWith('tk.')).forEach((k) => localStorage.removeItem(k));
+      await new Promise((r) => { const q = indexedDB.deleteDatabase('travel-kit'); q.onsuccess = q.onerror = q.onblocked = r; });
+      const frame = document.getElementById('app');
+      frame.src = '../index.html?test';
+      await new Promise((r) => frame.addEventListener('load', r, { once: true }));
+      const w = frame.contentWindow;
+      const d = frame.contentDocument;
+      const errors = [];
+      w.addEventListener('error', (e) => errors.push(e.message));
+      w.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+      w.fetch = mockFetch(w.fetch.bind(w));
+      const $ = (s) => d.querySelector(s);
+      const $$ = (s) => [...d.querySelectorAll(s)];
+      await sleep(500);
+
+      check(!$('#keyNotice').hidden, '未設定 Key 時顯示提示');
+
+      // 設定 API Key + 測試連線
+      $('#btnSettings').click();
+      check($('#setProvider').value === 'gemini', '預設服務商為 Gemini');
+      $('#setKey').value = 'AIza-test';
+      $('#setKey').dispatchEvent(new Event('change'));
+      $('#btnTestKey').click();
+      const testMsg = await until(() => $('#testMsg').textContent.includes('成功') || $('#testMsg').textContent.includes('✕') ? $('#testMsg').textContent : null);
+      check(testMsg?.includes('成功'), '測試連線', testMsg);
+      $('#dlgSettings').close();
+      check($('#keyNotice').hidden, '設定 Key 後隱藏提示');
+
+      // 加入兩張照片
+      const cv = d.createElement('canvas'); cv.width = 2400; cv.height = 3200;
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000'; g.font = '120px sans-serif'; g.fillText('豚骨ラーメン ¥980', 100, 300);
+      const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+      const dt = new w.DataTransfer();
+      dt.items.add(new w.File([blob], 'menu1.png', { type: 'image/png' }));
+      dt.items.add(new w.File([blob], 'menu2.png', { type: 'image/png' }));
+      $('#inGallery').files = dt.files;
+      $('#inGallery').dispatchEvent(new Event('change'));
+      await until(() => $$('#photoGrid .thumb').length === 2);
+      check($$('#photoGrid .thumb').length === 2, '加入多張照片', `${$$('#photoGrid .thumb').length} 張`);
+
+      // 翻譯
+      $('#btnTranslate').click();
+      await until(() => !$('#scanResult').hidden);
+      const req = requests.find((r) => r.body?.stream);
+      check(!!req, '送出翻譯請求');
+      if (req) {
+        check(req.url === 'https://generativelanguage.googleapis.com/v1beta/interactions', '呼叫 Gemini Interactions API', req.url);
+        const imgs = req.body.input.filter((c) => c.type === 'image');
+        check(imgs.length === 2 && imgs.every((c) => c.mime_type === 'image/jpeg'), '照片以 JPEG base64 傳送', `${imgs.length} 張`);
+        check(req.body.response_format?.mime_type === 'application/json' && !!req.body.response_format.schema, '使用 JSON schema 輸出');
+        check(req.body.model === 'gemini-3.8-flash' && req.body.store === false, '預設 Gemini 3.8 Flash、不保存', req.body.model);
+        check(req.headers['x-goog-api-key'] === 'AIza-test' && !req.headers['api-revision'], '使用設定的 API Key');
+      }
+      check($$('#resItems .mi').length === 4, '顯示 4 個品項', `${$$('#resItems .mi').length}`);
+      check($$('#resItems .tag').length === 4, '以標籤顯示', $$('#resItems .tag').map((t) => t.textContent).join(','));
+      const firstPrice = $('#resItems .mi-price')?.textContent.replace(/\s+/g, ' ').trim();
+      check(/¥980/.test(firstPrice) && /NT\$/.test(firstPrice), '顯示原幣與台幣', firstPrice);
+      check($('#resCur').value === 'JPY', '自動判斷幣別 JPY');
+
+      // 存成餐廳
+      $('#btnSave').click();
+      check($('#saveName').value === 'ラーメン一番', '預填店名', $('#saveName').value);
+      $('#saveName').value = '一番拉麵 難波店';
+      $('#dlgSave').close('ok');
+      await until(() => !$('#tab-rest').hidden && !$('#restDetail').hidden);
+      check(!$('#restDetail').hidden && $('#restDetail h2').textContent === '一番拉麵 難波店', '存成餐廳並開啟詳細頁');
+      await until(() => $$('#restPhotos .thumb').length === 2, 3000);
+      check($$('#restPhotos .thumb').length === 2, '照片一併保存');
+
+      // 點餐
+      $('[data-act=order]').click();
+      await sleep(200);
+      const rows = $$('#orderMenu .mi-order');
+      check(rows.length === 4, '點餐頁列出品項');
+      rows[0].querySelector('[data-act=inc]').click();
+      rows[0].querySelector('[data-act=inc]').click();
+      rows[2].querySelector('[data-act=inc]').click();
+      rows[3].querySelector('[data-act=inc]').click();
+      rows[1].querySelector('[data-act=inc]').click();
+      rows[1].querySelector('[data-act=dec]').click();
+      const note = rows[0].querySelector('.note-in');
+      note.value = '不要蔥，麵要硬一點';
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+      $('#orderNote').value = '我們要分開結帳';
+      $('#orderNote').dispatchEvent(new Event('input', { bubbles: true }));
+      const tr = await until(() => d.querySelector('[data-tr="__order"]').textContent.includes('［日］') && rows[0].querySelector('.tr').textContent.includes('［日］'), 5000);
+      check(!!tr, '備註自動翻譯', rows[0].querySelector('.tr').textContent);
+      const noteReq = requests.find((r) => r.body && !r.body.stream);
+      check(noteReq?.body.generation_config?.thinking_level === 'low' && /Japanese/.test(noteReq.body.system_instruction), '備註翻譯成餐廳語言（日文）');
+      check($('#sumMain').textContent.includes('¥2,510'), '計算總額', $('#sumMain').textContent);
+      check($('#sumSub').textContent.includes('1 份時價未計'), '時價品項另外提示', $('#sumSub').textContent);
+      check($('#orderBadge').textContent === '4', '分頁徽章顯示份數', $('#orderBadge').textContent);
+      $('#orderFilter').value = '啤酒';
+      $('#orderFilter').dispatchEvent(new Event('input'));
+      check($$('#orderMenu .mi-order').filter((r) => !r.hidden).length === 1, '搜尋品項');
+      $('#orderFilter').value = '';
+      $('#orderFilter').dispatchEvent(new Event('input'));
+
+      // 出示點餐單
+      $('#btnWaiter').click();
+      await until(() => $('#dlgWaiter').open);
+      const wt = $('#waiterBody').textContent;
+      check(wt.includes('注文をお願いします') && wt.includes('豚骨ラーメン') && wt.includes('×2') && wt.includes('［日］不要蔥'), '店員畫面為日文並含翻譯備註');
+      check(wt.includes('¥2,510'), '店員畫面顯示總額');
+
+      // 匯率
+      if (shot !== 'waiter') {
+        $('#dlgWaiter').close();
+        d.querySelector('[data-go=fx]').click();
+        await until(() => !$('#fxRateLine').textContent.includes('尚未'), 8000);
+        $('#fxAmount').value = '980+550*2';
+        $('#fxAmount').dispatchEvent(new Event('input'));
+        const twd = parseFloat($('#fxTwd').value.replace(/,/g, ''));
+        const per = 1 / JSON.parse(localStorage.getItem('tk.rates')).rates.JPY;
+        check(Math.abs(twd - 2080 * per) < 1, '匯率換算（含四則運算）', `${$('#fxTwd').value} TWD`);
+        $('#fxCustom').value = '0.25';
+        $('#fxCustom').dispatchEvent(new Event('change'));
+        check($('#fxTwd').value === '520', '自訂匯率', $('#fxTwd').value);
+        $('#fxCustom').value = '';
+        $('#fxCustom').dispatchEvent(new Event('change'));
+      }
+
+      check(errors.length === 0, '沒有 JS 錯誤', errors.join(' | '));
+      log(`\n${failed ? `FAILED ${failed}` : 'ALL PASSED'}`);
+      document.title = failed ? `FAIL ${failed}` : 'PASS';
+      document.getElementById('log').classList.toggle('fail', !!failed);
+
+      const go = (t) => d.querySelector(`[data-go=${t}]`).click();
+      if (shot === 'scan') { go('scan'); w.scrollTo(0, 0); }
+      if (shot === 'scan2') { go('scan'); $('#scanResult').scrollIntoView(); }
+      if (shot === 'rest') { go('rest'); go('rest'); }
+      if (shot === 'restd') { go('rest'); d.querySelector('[data-rid]').click(); }
+      if (shot === 'order') { go('order'); }
+      if (shot === 'fx') { go('fx'); }
+      if (shot) document.getElementById('log').hidden = true;
+    }
+    run().catch((e) => { log(`FAIL 例外：${e.stack || e}`); document.title = 'FAIL'; });
+  </script>
+</body>
+</html>
