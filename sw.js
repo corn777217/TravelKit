@@ -4,7 +4,7 @@ const VERSION = `tk-${self.TK_VERSION?.version || 'dev'}`;
 const RUNTIME = 'tk-cdn';
 const SHELL = [
   './', 'index.html', 'version.js', 'icon.svg', 'manifest.webmanifest',
-  'assets/style.css', 'assets/app.js', 'assets/ui.js', 'assets/data.js', 'assets/store.js', 'assets/ai.js', 'assets/ai-gemini.js', 'assets/ai-openai.js', 'assets/ai-anthropic.js', 'assets/rates.js',
+  'assets/style.css', 'assets/app.js', 'assets/ui.js', 'assets/data.js', 'assets/store.js', 'assets/ai.js', 'assets/docs.js', 'assets/ai-gemini.js', 'assets/ai-openai.js', 'assets/ai-anthropic.js', 'assets/rates.js',
 ];
 
 self.addEventListener('install', (e) => {

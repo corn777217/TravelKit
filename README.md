@@ -3,9 +3,10 @@
 出國旅遊用的小工具集合，純前端 PWA、無後端；資料只存在瀏覽器。目前功能：
 
 1. **菜單翻譯**：拍照或從相簿加入多張菜單照片，選擇菜單語言與幣別（可自動判斷），由 AI（Google Gemini、OpenAI GPT 或 Anthropic Claude）翻譯成繁體中文。菜單上的標記（推薦、人氣、辣、限定…）以標籤顯示，價格同時顯示原幣與台幣。
-2. **餐廳**：把翻譯結果存成餐廳（或加到既有餐廳），照片一併保存；可修改店名、語言、幣別、服務費 %，以及新增／編輯／刪除品項。
-3. **點餐**：選餐廳後用 +／− 點餐、填中文備註（停止輸入約 1 秒後自動翻成餐廳的語言），計算總額（含服務費 %、時價品項另外提示）。「出示點餐單」會以餐廳語言全螢幕顯示點餐單，把手機拿給店員看即可。
-4. **匯率**：外幣 ↔ 台幣雙向換算（輸入框可打 `980+550*2` 這類算式）、速查表、自訂匯率與刷卡手續費 %。
+2. **收據、告示・標示翻譯**：翻譯頁切換「收據」可一次翻多張收據（品項中文名、數量、金額與台幣、稅、付款方式、免稅），並比對品項加總與小計是否一致；「告示・標示」可翻譯告示、商品標示、藥品說明、票券等，列出重點提醒（禁止事項、過敏原、用量…）與全文對照。結果可一鍵複製文字，只保留最近一次，不另外存檔。
+3. **餐廳**：把翻譯結果存成餐廳（或加到既有餐廳），照片一併保存；可修改店名、語言、幣別、服務費 %，以及新增／編輯／刪除品項。
+4. **點餐**：選餐廳後用 +／− 點餐、填中文備註（停止輸入約 1 秒後自動翻成餐廳的語言），計算總額（含服務費 %、時價品項另外提示）。「出示點餐單」會以餐廳語言全螢幕顯示點餐單，把手機拿給店員看即可。
+5. **匯率**：外幣 ↔ 台幣雙向換算（輸入框可打 `980+550*2` 這類算式）、速查表、自訂匯率與刷卡手續費 %。
 
 ## 使用前設定
 
@@ -32,7 +33,8 @@
 ```
 index.html                 主程式（PWA）
 assets/app.js              畫面與流程（翻譯、餐廳、點餐、匯率、設定）
-assets/ai.js               AI 共用：提示詞、輸出 JSON schema，依服務商分派
+assets/ai.js               AI 共用：菜單／收據／一般照片的提示詞與輸出 JSON schema，依服務商分派
+assets/docs.js             收據、告示・標示的結果畫面、加總檢查與複製文字
 assets/ai-gemini.js        Gemini Interactions API（fetch + SSE 串流、JSON schema 輸出；不可送 Api-Revision header，CORS 會擋）
 assets/ai-openai.js        OpenAI Responses API（fetch + SSE 串流、structured outputs）
 assets/ai-anthropic.js     Anthropic Messages API（官方 SDK、structured outputs + 串流）
@@ -72,7 +74,8 @@ python -m http.server 8790 --bind 127.0.0.1
 | localStorage `tk.settings` | 服務商、各服務商的 API Key 與模型、上次選的語言／幣別／分頁 |
 | localStorage `tk.restaurants` | 餐廳與菜單品項 |
 | localStorage `tk.orders` | 各餐廳目前的點餐內容與備註翻譯 |
-| localStorage `tk.lastScan` | 最近一次翻譯結果（未存成餐廳前不會遺失） |
+| localStorage `tk.lastScan` | 最近一次菜單翻譯結果（未存成餐廳前不會遺失） |
+| localStorage `tk.lastReceipt`, `tk.lastPhoto` | 最近一次收據、告示・標示翻譯結果 |
 | localStorage `tk.rates`, `tk.customRates`, `tk.fee` | 匯率快取、自訂匯率、手續費 % |
 | IndexedDB `travel-kit` / `photos` | 各餐廳的菜單照片（壓縮成長邊 1800px JPEG），`__scan` 為翻譯頁尚未存檔的照片 |
 

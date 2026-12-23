@@ -70,7 +70,7 @@
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
         <div>
           <h1>旅遊工具箱 <span class="ver" id="verTag"></span></h1>
-          <p class="sub" id="topSub">菜單翻譯・點餐・匯率</p>
+          <p class="sub" id="topSub">菜單・收據翻譯・點餐・匯率</p>
         </div>
       </div>
       <button class="icon-btn" id="btnSettings" type="button" aria-label="設定" title="設定">
@@ -88,8 +88,13 @@
       </div>
 
       <section class="card">
+        <div class="seg" id="scanMode" role="radiogroup" aria-label="翻譯類型">
+          <label><input type="radio" name="scanMode" value="menu" checked> 菜單</label>
+          <label><input type="radio" name="scanMode" value="receipt"> 收據</label>
+          <label><input type="radio" name="scanMode" value="photo"> 告示・標示</label>
+        </div>
         <div class="sec-head">
-          <h2>菜單照片 <span class="count" id="photoCount">0</span></h2>
+          <h2><span id="photoTitle">菜單照片</span> <span class="count" id="photoCount">0</span></h2>
           <button class="link danger" id="btnClearPhotos" type="button" hidden>全部移除</button>
         </div>
         <div class="photos" id="photoGrid"></div>
@@ -103,10 +108,10 @@
             <input type="file" id="inGallery" accept="image/*" multiple hidden>
           </label>
         </div>
-        <p class="hint">同一家餐廳的多頁菜單可以一起加入。電腦可直接拖曳圖片或 Ctrl+V 貼上。</p>
+        <p class="hint" id="photoHint">同一家餐廳的多頁菜單可以一起加入。電腦可直接拖曳圖片或 Ctrl+V 貼上。</p>
 
         <div class="grid2">
-          <label class="field"><span>菜單語言</span><select id="scanLang"></select></label>
+          <label class="field"><span id="scanLangLabel">菜單語言</span><select id="scanLang"></select></label>
           <label class="field"><span>幣別</span><select id="scanCur"></select></label>
         </div>
         <button class="btn primary block" id="btnTranslate" type="button">AI 翻譯菜單</button>
@@ -134,6 +139,24 @@
           </div>
         </div>
         <div id="resItems"></div>
+      </section>
+
+      <!-- 收據、告示・標示的翻譯結果 -->
+      <section id="docResult" hidden>
+        <div class="card">
+          <div class="res-head">
+            <div class="grow">
+              <h2 id="docTitle"></h2>
+              <p class="hint" id="docMeta"></p>
+            </div>
+            <label class="field inline"><span>幣別</span><select id="docCur"></select></label>
+          </div>
+          <div class="row end">
+            <button class="btn ghost" id="btnDocClear" type="button">清除結果</button>
+            <button class="btn" id="btnDocCopy" type="button">複製文字</button>
+          </div>
+        </div>
+        <div id="docBody"></div>
       </section>
     </section>
 

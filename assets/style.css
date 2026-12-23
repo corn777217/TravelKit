@@ -169,6 +169,35 @@ input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb
 .res-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .res-head select { width: auto; min-height: 36px; padding: 4px 8px; }
 .notes { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: .88rem; white-space: pre-wrap; }
+.center { text-align: center; }
+
+/* 收據 */
+#docBody > * + * { margin-top: 14px; }
+.rc-head { display: flex; align-items: flex-start; gap: 10px; }
+.rc-date { white-space: nowrap; }
+.rc-items { border-top: 1.5px dashed var(--line); }
+.rc-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+.rc-row.minus .p { color: var(--ok); }
+.rc-name { flex: 1; min-width: 0; }
+.rc-qty { flex: none; color: var(--muted); font-size: .85rem; white-space: nowrap; padding-top: 2px; }
+.rc-amt { flex: none; text-align: right; }
+.rc-amt .p { font-weight: 700; white-space: nowrap; color: var(--ink); }
+.rc-amt .t { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.rc-sum { display: flex; flex-direction: column; gap: 2px; }
+.rc-sum-row { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; }
+.rc-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 6px; padding-top: 8px; border-top: 2px solid var(--ink); font-family: var(--hand); font-size: 1.3rem; font-weight: 700; color: var(--ink); }
+.rc-total small { display: block; text-align: right; font-family: system-ui, sans-serif; font-size: .82rem; font-weight: 500; color: var(--muted); }
+.rc-pay { margin: 0; font-size: .9rem; }
+
+/* 告示・標示 */
+.summary { margin: 0; font-size: 1.02rem; line-height: 1.7; }
+.hl { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.hl li { padding: 7px 12px; border-radius: 10px; font-size: .92rem; }
+.hl-warn { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); }
+.hl-warn::before { content: '⚠ '; }
+.hl-info { background: color-mix(in srgb, var(--sea) 12%, var(--surface)); color: var(--sea); }
+.hl-info::before { content: 'ℹ '; }
+.blk-zh { font-size: 1rem; }
 
 .cat { margin: 20px 4px 6px; font-size: 1.05rem; color: var(--sea); }
 .cat::before { content: '～ '; color: var(--muted); }

@@ -83,7 +83,8 @@ export const schemaStyle = { nullable: (type) => ({ type: [type, 'null'] }) };
 const format = (name, schema) => ({ format: { type: 'json_schema', name, schema, strict: true } });
 
 // images: [{ mime, data(base64) }]
-export async function menu({ apiKey, model, system, schema, images, hint, signal, onDelta }) {
+// 看圖請求：菜單、收據、一般照片共用
+export async function vision({ apiKey, model, system, schema, images, hint, signal, onDelta }) {
   const res = await request('/responses', {
     apiKey,
     signal,
@@ -101,7 +102,7 @@ export async function menu({ apiKey, model, system, schema, images, hint, signal
           { type: 'input_text', text: hint },
         ],
       }],
-      text: format('menu', schema),
+      text: format('result', schema),
     },
   });
   try {

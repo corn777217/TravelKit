@@ -112,16 +112,17 @@ export function partialItems(text) {
   return out.filter((it) => it.name_original || it.name_zh);
 }
 
-export async function translateMenu({ provider, apiKey, model, blobs, lang, currency, signal, onProgress, onPartial, onStatus }) {
+// 看圖翻譯的共用流程：轉 base64、組提示、串流、解析 JSON
+async function runVision({ provider, apiKey, model, blobs, lang, currency, signal, onProgress, onPartial, onStatus, what, system, schema }) {
   const p = impl(provider, apiKey);
   const images = await Promise.all(blobs.map(async (b) => ({ mime: b.type || 'image/jpeg', data: await blobToBase64(b) })));
   const hint = [
-    `共 ${blobs.length} 張照片。`,
-    lang && lang !== 'auto' ? `菜單語言：${langOf(lang).en}。` : '菜單語言：請自行判斷。',
+    `共 ${blobs.length} 張照片（${what}）。`,
+    lang && lang !== 'auto' ? `原文語言：${langOf(lang).en}。` : '原文語言：請自行判斷。',
     currency && currency !== 'auto' ? `價格幣別：${currency}。` : '價格幣別：請自行判斷。',
   ].join('\n');
   let acc = '';
-  const text = await p.menu({
+  const text = await p.vision({
     apiKey, model, images, hint, signal, onStatus,
     onDelta: (d) => {
       acc += d;
@@ -129,12 +130,142 @@ export async function translateMenu({ provider, apiKey, model, blobs, lang, curr
       // 有物件結束時才重新解析，避免每個片段都掃一次
       if (onPartial && d.includes('}')) onPartial(partialItems(acc), acc);
     },
-    system: MENU_SYSTEM,
-    schema: menuSchema(p.schemaStyle.nullable),
+    system,
+    schema: schema(p.schemaStyle.nullable),
   });
-  const data = parseJson(text);
+  return parseJson(text);
+}
+
+export async function translateMenu(opts) {
+  const data = await runVision({ ...opts, what: '菜單', system: MENU_SYSTEM, schema: menuSchema });
   data.items = (data.items || []).filter((it) => it.name_original || it.name_zh);
   return data;
+}
+
+// ---- 收據翻譯 ----
+const receiptSchema = (nullable) => ({
+  type: 'object',
+  additionalProperties: false,
+  required: ['language', 'receipts'],
+  properties: {
+    language: { type: 'string', enum: [...LANGS.map((l) => l.code), 'other'] },
+    receipts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['store_name', 'store_name_zh', 'date', 'time', 'currency', 'items', 'subtotal', 'tax', 'tax_included',
+          'tax_note_zh', 'discount', 'service_charge', 'total', 'payment_zh', 'tax_free', 'notes_zh'],
+        properties: {
+          store_name: { type: 'string' },
+          store_name_zh: { type: 'string' },
+          date: { type: 'string' },
+          time: { type: 'string' },
+          currency: { type: 'string' },
+          items: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['name_original', 'name_zh', 'qty', 'unit_price', 'amount', 'note_zh'],
+              properties: {
+                name_original: { type: 'string' },
+                name_zh: { type: 'string' },
+                qty: nullable('number'),
+                unit_price: nullable('number'),
+                amount: nullable('number'),
+                note_zh: { type: 'string' },
+              },
+            },
+          },
+          subtotal: nullable('number'),
+          tax: nullable('number'),
+          tax_included: { type: 'boolean' },
+          tax_note_zh: { type: 'string' },
+          discount: nullable('number'),
+          service_charge: nullable('number'),
+          total: nullable('number'),
+          payment_zh: { type: 'string' },
+          tax_free: { type: 'boolean' },
+          notes_zh: { type: 'string' },
+        },
+      },
+    },
+  },
+});
+
+const RECEIPT_SYSTEM = `You translate receipts and bills for a traveler from Taiwan so they can check what they paid for. You receive photos of one or more receipts: a long receipt may span several photos, and different photos may be different receipts. Group the content into receipts, in photo order.
+
+For each receipt:
+- store_name: the store name as printed; store_name_zh: its Traditional Chinese name or a helpful translation, or an empty string when it adds nothing.
+- date and time: as printed, normalized to YYYY-MM-DD and HH:MM when possible; empty strings when absent.
+- items: every purchased line, in order. name_original exactly as printed; name_zh: what the product or dish actually is, in natural Traditional Chinese as used in Taiwan (expand abbreviations and half-width katakana, e.g. "ｵｰｶﾞﾆｯｸ牛乳" → "有機牛奶"). qty, unit_price and amount (the line total) as printed, or null. Discount or coupon lines are items with a negative amount. note_zh: short Traditional Chinese notes printed for that line such as 免稅, 折扣, 會員價, 外帶, 輕減稅率 8%; otherwise an empty string.
+- subtotal, tax, discount (total discount as a positive number), service_charge, total: the numbers as printed, or null. tax_included: true when the item prices already include tax. tax_note_zh: the tax breakdown in Traditional Chinese (e.g. "10% 對象 ¥1,100（內含稅 ¥100）"), or an empty string.
+- payment_zh: how it was paid in Traditional Chinese, with the card or wallet brand, amount tendered and change when printed (e.g. "現金 ¥5,000，找零 ¥320"); empty string when absent.
+- tax_free: true when this is a tax-free (duty-free) purchase.
+- notes_zh: what the traveler should know, in Traditional Chinese: return or exchange rules, tax-free procedures, points earned, warranty, anything unusual. Empty string when there is nothing.
+- currency: the ISO 4217 code of the amounts.
+
+Never invent or recalculate numbers: copy what is printed and use null for anything not printed. If a photo is not a receipt or cannot be read, say so in notes_zh of the nearest receipt.`;
+
+export async function translateReceipt(opts) {
+  const data = await runVision({ ...opts, onPartial: null, what: '收據', system: RECEIPT_SYSTEM, schema: receiptSchema });
+  data.receipts = (data.receipts || []).map((r) => ({ ...r, items: (r.items || []).filter((it) => it.name_original || it.name_zh) }));
+  return data;
+}
+
+// ---- 一般照片翻譯（告示、標示、商品、藥品說明…） ----
+const photoSchema = (nullable) => ({
+  type: 'object',
+  additionalProperties: false,
+  required: ['language', 'currency', 'summary_zh', 'highlights', 'blocks', 'prices'],
+  properties: {
+    language: { type: 'string', enum: [...LANGS.map((l) => l.code), 'other'] },
+    currency: { type: 'string' },
+    summary_zh: { type: 'string' },
+    highlights: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['level', 'text_zh'],
+        properties: { level: { type: 'string', enum: ['warning', 'info'] }, text_zh: { type: 'string' } },
+      },
+    },
+    blocks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['original', 'translation_zh'],
+        properties: { original: { type: 'string' }, translation_zh: { type: 'string' } },
+      },
+    },
+    prices: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['label_zh', 'amount'],
+        properties: { label_zh: { type: 'string' }, amount: nullable('number') },
+      },
+    },
+  },
+});
+
+const PHOTO_SYSTEM = `You translate photos for a traveler from Taiwan: signs and notices, product packaging and labels, medicine instructions, tickets, forms, price tags, timetables and the like.
+
+- summary_zh: one or two sentences in Traditional Chinese (Taiwan usage) saying what this is and the main point, e.g. "這是感冒藥，成人一天三次、每次 2 錠，飯後服用。"
+- highlights: the points the traveler must not miss, each with level "warning" (prohibitions, dangers, allergens and ingredients of concern such as alcohol, pork, beef, nuts, shellfish or gelatin, dosage and age limits, expiry dates, penalties) or "info" (opening hours, deadlines, how to use, where to go). Short Traditional Chinese sentences. Empty when there are none.
+- blocks: all readable text in reading order, grouped into meaningful blocks (a title, a paragraph, a list item, a table row), with broken lines merged. original as printed, translation_zh in natural Traditional Chinese. Skip pure decoration and repeated boilerplate.
+- prices: price tags or fees shown, each with a Traditional Chinese label and the amount as printed (null when unreadable). Empty when there are none.
+- currency: the ISO 4217 code of the prices, or an empty string when there are none.
+- language: the main language code; "other" if none of the listed codes fit.
+
+Do not invent content that is not in the photo. If something cannot be read, say so in highlights as info.`;
+
+export async function translatePhoto(opts) {
+  return runVision({ ...opts, onPartial: null, what: '一般照片', system: PHOTO_SYSTEM, schema: photoSchema });
 }
 
 // ---- 點餐備註翻譯 ----

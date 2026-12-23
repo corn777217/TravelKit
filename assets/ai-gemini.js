@@ -124,7 +124,8 @@ async function withThinkingRetry(send, thinking) {
 }
 
 // images: [{ mime, data(base64) }]
-export async function menu({ apiKey, model, system, schema, images, hint, signal, onDelta, onStatus }) {
+// 看圖請求：菜單、收據、一般照片共用
+export async function vision({ apiKey, model, system, schema, images, hint, signal, onDelta, onStatus }) {
   const input = [
     ...images.map((im) => ({ type: 'image', data: im.data, mime_type: im.mime })),
     { type: 'text', text: hint },

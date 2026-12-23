@@ -1,6 +1,7 @@
 import { LANGS, LANG_BY, langOf, CURRENCIES, CUR_BY, fmtMoney, PROVIDERS, DEFAULT_PROVIDER } from './data.js';
 import { ls, uid, photos } from './store.js';
-import { translateMenu, translateNotes, testKey } from './ai.js';
+import { translateMenu, translateReceipt, translatePhoto, translateNotes, testKey } from './ai.js';
+import { receiptsHTML, receiptsText, photoHTML, photoText } from './docs.js';
 import * as fx from './rates.js';
 import { $, $$, esc, fmtDate, toast, fillSelect } from './ui.js';
 
@@ -11,7 +12,7 @@ const FOREIGN = CURRENCIES.filter((c) => c.code !== 'TWD');
 
 // ---------- 狀態 ----------
 const settings = Object.assign(
-  { provider: DEFAULT_PROVIDER, keys: {}, models: {}, scanLang: 'auto', scanCur: 'auto', tab: 'scan', orderRid: '', fxCur: 'JPY' },
+  { provider: DEFAULT_PROVIDER, keys: {}, models: {}, scanMode: 'menu', scanLang: 'auto', scanCur: 'auto', tab: 'scan', orderRid: '', fxCur: 'JPY' },
   ls.get('settings', {}),
 );
 // 舊版只有 Claude：apiKey／model 搬到 keys.anthropic／models.anthropic
@@ -31,6 +32,18 @@ let orders = ls.get('orders', {});
 const saveOrders = () => ls.set('orders', orders);
 let scan = ls.get('lastScan', null); // { data, lang, currency, at, savedTo }
 const saveScan = () => (scan ? ls.set('lastScan', scan) : ls.del('lastScan'));
+// 收據、告示・標示的最近一次結果：{ data, lang, currency, at }
+const DOC_KEYS = { receipt: 'lastReceipt', photo: 'lastPhoto' };
+const docs = { receipt: ls.get('lastReceipt', null), photo: ls.get('lastPhoto', null) };
+const saveDoc = (m) => (docs[m] ? ls.set(DOC_KEYS[m], docs[m]) : ls.del(DOC_KEYS[m]));
+
+// 翻譯分頁的三種模式
+const MODES = {
+  menu: { title: '菜單照片', hint: '同一家餐廳的多頁菜單可以一起加入。', btn: 'AI 翻譯菜單', lang: '菜單語言' },
+  receipt: { title: '收據照片', hint: '可一次加入多張收據，長收據可以分段拍。', btn: 'AI 翻譯收據', lang: '收據語言' },
+  photo: { title: '照片', hint: '告示、商品標示、藥品說明、票券、時刻表都可以。', btn: 'AI 翻譯照片', lang: '原文語言' },
+};
+const mode = () => (MODES[settings.scanMode] ? settings.scanMode : 'menu');
 let scanPhotos = []; // [{ id, blob, url }]
 let scanAbort = null;
 let restId = null; // 餐廳詳細頁
@@ -158,7 +171,43 @@ function renderPhotos() {
     </div>`).join('');
   $('#photoCount').textContent = scanPhotos.length;
   $('#btnClearPhotos').hidden = !scanPhotos.length;
-  $('#btnTranslate').textContent = scanPhotos.length ? `AI 翻譯菜單（${scanPhotos.length} 張）` : 'AI 翻譯菜單';
+  const btn = MODES[mode()].btn;
+  $('#btnTranslate').textContent = scanPhotos.length ? `${btn}（${scanPhotos.length} 張）` : btn;
+}
+
+function applyMode() {
+  const m = MODES[mode()];
+  $$('input[name=scanMode]').forEach((r) => { r.checked = r.value === mode(); });
+  $('#photoTitle').textContent = m.title;
+  $('#photoHint').textContent = `${m.hint}電腦可直接拖曳圖片或 Ctrl+V 貼上。`;
+  $('#scanLangLabel').textContent = m.lang;
+  $('#scanError').hidden = true;
+  renderPhotos();
+  renderScan();
+  renderDoc();
+}
+
+function renderDoc() {
+  const m = mode();
+  const d = m !== 'menu' ? docs[m] : null;
+  $('#docResult').hidden = !d;
+  if (!d) return;
+  if (m === 'receipt') {
+    const n = d.data.receipts?.length || 0;
+    $('#docTitle').textContent = n > 1 ? `收據翻譯（${n} 張）` : '收據翻譯';
+    $('#docBody').innerHTML = receiptsHTML(d.data, d.currency);
+  } else {
+    $('#docTitle').textContent = '照片翻譯';
+    $('#docBody').innerHTML = photoHTML(d.data, d.currency);
+  }
+  $('#docMeta').textContent = [langOf(d.lang).zh, fmtDate(d.at)].join('・');
+  fillSelect($('#docCur'), curOptions(), d.currency);
+}
+
+// 收據、告示・標示：翻譯後決定幣別（使用者指定 > AI 判斷 > 語言預設）
+function docCurrency(detected, lang) {
+  if (settings.scanCur !== 'auto') return settings.scanCur;
+  return CUR_BY[detected] && detected !== 'TWD' ? detected : langOf(lang).cur;
 }
 
 function viewPhoto(url) {
@@ -175,14 +224,15 @@ function setBusy(on, text = '') {
 
 async function doTranslate() {
   if (!ai().apiKey) { openSettings(); toast('請先填入 API Key'); return; }
-  if (!scanPhotos.length) { toast('請先拍照或從相簿加入菜單照片'); return; }
+  if (!scanPhotos.length) { toast('請先拍照或從相簿加入照片'); return; }
+  const m = mode();
   scanAbort = new AbortController();
   const t0 = Date.now();
   let chars = 0;
   let note = '';
   const tick = () => {
     const sec = Math.round((Date.now() - t0) / 1000);
-    $('#scanStatus').textContent = chars ? `AI 翻譯中… 已產生 ${chars.toLocaleString()} 字（${sec} 秒）` : `${note || 'AI 正在看菜單…'}（${sec} 秒）`;
+    $('#scanStatus').textContent = chars ? `AI 翻譯中… 已產生 ${chars.toLocaleString()} 字（${sec} 秒）` : `${note || 'AI 正在看照片…'}（${sec} 秒）`;
   };
   $('#scanError').hidden = true;
   previewAt = 0;
@@ -191,6 +241,27 @@ async function doTranslate() {
   tick();
   const timer = setInterval(tick, 1000);
   try {
+    if (m !== 'menu') {
+      const fn = m === 'receipt' ? translateReceipt : translatePhoto;
+      const data = await fn({
+        ...ai(),
+        blobs: scanPhotos.map((p) => p.blob),
+        lang: settings.scanLang,
+        currency: settings.scanCur,
+        signal: scanAbort.signal,
+        onProgress: (n) => { chars = n; },
+        onStatus: (s) => { note = s; tick(); },
+      });
+      const lang = settings.scanLang !== 'auto' ? settings.scanLang : (LANG_BY[data.language] ? data.language : 'en');
+      const detected = m === 'receipt' ? data.receipts?.find((r) => r.currency)?.currency : data.currency;
+      docs[m] = { data, lang, currency: docCurrency(detected, lang), at: Date.now() };
+      saveDoc(m);
+      renderDoc();
+      $('#docResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const n = m === 'receipt' ? data.receipts?.length || 0 : (data.blocks?.length || 0) + (data.highlights?.length || 0);
+      toast(n ? '翻譯完成' : '沒有辨識出內容，請確認照片', !n);
+      return;
+    }
     const data = await translateMenu({
       ...ai(),
       blobs: scanPhotos.map((p) => p.blob),
@@ -250,8 +321,8 @@ function renderPreview(items, text) {
 function renderScan() {
   $('#btnSave').disabled = false;
   $('#btnDiscard').disabled = false;
-  $('#scanResult').hidden = !scan;
-  if (!scan) return;
+  $('#scanResult').hidden = !scan || mode() !== 'menu';
+  if (!scan || mode() !== 'menu') return;
   const { data, lang, currency } = scan;
   $('#resName').textContent = data.restaurant_name || '（未辨識出店名）';
   const meta = [langOf(lang).zh, `${data.items.length} 項`, fmtDate(scan.at)];
@@ -793,6 +864,7 @@ async function loadRates(force) {
 
 function rerenderPrices() {
   if (scan) renderScan();
+  renderDoc();
   if (!$('#tab-rest').hidden) renderRest();
   if (!$('#tab-order').hidden) renderOrder();
   if (!$('#tab-fx').hidden) renderFx();
@@ -931,6 +1003,35 @@ function bind() {
   });
   $('#scanCur').addEventListener('change', (e) => { settings.scanCur = e.target.value; saveSettings(); });
   $('#btnTranslate').addEventListener('click', doTranslate);
+  $$('input[name=scanMode]').forEach((r) => r.addEventListener('change', () => {
+    if (scanAbort) { r.checked = false; $(`input[name=scanMode][value=${mode()}]`).checked = true; return; }
+    settings.scanMode = r.value;
+    saveSettings();
+    applyMode();
+  }));
+  $('#docCur').addEventListener('change', (e) => {
+    const d = docs[mode()];
+    if (!d) return;
+    d.currency = e.target.value;
+    saveDoc(mode());
+    renderDoc();
+  });
+  $('#btnDocClear').addEventListener('click', () => {
+    docs[mode()] = null;
+    saveDoc(mode());
+    renderDoc();
+  });
+  $('#btnDocCopy').addEventListener('click', async () => {
+    const d = docs[mode()];
+    if (!d) return;
+    const text = mode() === 'receipt' ? receiptsText(d.data, d.currency) : photoText(d.data, d.currency);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('已複製，可以貼到記事本或訊息');
+    } catch {
+      toast('無法複製，請確認瀏覽器權限', true);
+    }
+  });
   $('#btnCancelScan').addEventListener('click', () => scanAbort?.abort());
   $('#resCur').addEventListener('change', (e) => { scan.currency = e.target.value; saveScan(); renderScan(); });
   $('#btnDiscard').addEventListener('click', () => {
@@ -1061,6 +1162,7 @@ async function init() {
   }
   fillSelect($('#scanLang'), [['auto', '自動偵測'], ...langOptions()], settings.scanLang);
   fillSelect($('#scanCur'), [['auto', '自動判斷'], ...curOptions()], settings.scanCur);
+  applyMode();
   syncKeyNotice();
   bind();
   renderScan();
