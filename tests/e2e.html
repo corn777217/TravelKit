@@ -238,7 +238,13 @@
       if (shot === 'fx') { go('fx'); }
       if (shot) document.getElementById('log').hidden = true;
     }
-    run().catch((e) => { log(`FAIL 例外：${e.stack || e}`); document.title = 'FAIL'; });
+    // 測試會清除這個網址下的 tk.* 資料（餐廳、API Key）：只在本機自動執行，其他網址要確認
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    if (local || confirm('這個測試會清除本網站的所有旅遊工具箱資料（餐廳、點餐、API Key），確定要執行？')) {
+      run().catch((e) => { log(`FAIL 例外：${e.stack || e}`); document.title = 'FAIL'; });
+    } else {
+      log('已取消，沒有清除任何資料。測試請在本機執行：python -m http.server 8790 --bind 127.0.0.1');
+    }
   </script>
 </body>
 </html>
