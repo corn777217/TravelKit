@@ -19,6 +19,8 @@
 3. 貼到本工具的設定 →「測試連線」。新 Key 約需 1 分鐘才生效，剛建好失敗可稍等再試。
 4. 建議：在 AI Studio 的 API Keys 頁面對這把 Key 選「Add restrictions」→ 只允許 Gemini API；部署到網站後可再到 Google Cloud Console 的「憑證」加上網站（HTTP referrer）限制，只允許你的網址使用。
 
+模型預設 Gemini 3.5 Flash-Lite（回應最快）；字小、手寫或辨識不準時，可在設定改用 Gemini 3.8 Flash。
+
 注意：免費額度內的內容（菜單照片、備註）會被 Google 用來改進產品；額度依專案計算，實際每分鐘／每日上限請看 <https://aistudio.google.com/rate-limit>，每日於美西午夜（台灣下午 3～4 點）重置。
 
 ### 其他服務商

@@ -71,9 +71,9 @@ export const PROVIDERS = {
     keyUrl: 'https://aistudio.google.com/apikey',
     keyPlaceholder: 'AIza...',
     models: [
-      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（預設，有免費額度）' },
+      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite（預設，有免費額度，最快）' },
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（有免費額度，辨識較準）' },
       { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（有免費額度，新一代）' },
-      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite（有免費額度，最快）' },
     ],
   },
   openai: {

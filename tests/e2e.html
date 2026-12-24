@@ -152,7 +152,7 @@
         const imgs = req.body.input.filter((c) => c.type === 'image');
         check(imgs.length === 2 && imgs.every((c) => c.mime_type === 'image/jpeg'), '照片以 JPEG base64 傳送', `${imgs.length} 張`);
         check(req.body.response_format?.mime_type === 'application/json' && !!req.body.response_format.schema, '使用 JSON schema 輸出');
-        check(req.body.model === 'gemini-3.8-flash' && req.body.store === false, '預設 Gemini 3.8 Flash、不保存', req.body.model);
+        check(req.body.model === 'gemini-3.5-flash-lite' && req.body.store === false, '預設 Gemini 3.5 Flash-Lite、不保存', req.body.model);
         check(req.headers['x-goog-api-key'] === 'AIza-test' && !req.headers['api-revision'], '使用設定的 API Key');
       }
       check($$('#resItems .mi').length === 4, '顯示 4 個品項', `${$$('#resItems .mi').length}`);

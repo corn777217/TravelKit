@@ -22,6 +22,11 @@ delete settings.model;
 // 還沒填過任何 Key（或服務商不存在）就用預設服務商
 if (!PROVIDERS[settings.provider] || !Object.values(settings.keys).some(Boolean)) settings.provider = DEFAULT_PROVIDER;
 for (const [id, p] of Object.entries(PROVIDERS)) settings.models[id] ||= p.models[0].id;
+// 0.5：Gemini 預設改為 Flash-Lite；沿用舊預設 3.8 Flash 的設定一次性改過去
+if (!settings.liteDefault) {
+  if (settings.models.gemini === 'gemini-3.8-flash') settings.models.gemini = 'gemini-3.5-flash-lite';
+  settings.liteDefault = true;
+}
 const saveSettings = () => ls.set('settings', settings);
 // 目前使用的 AI 設定
 const ai = () => ({ provider: settings.provider, apiKey: settings.keys[settings.provider] || '', model: settings.models[settings.provider] });
