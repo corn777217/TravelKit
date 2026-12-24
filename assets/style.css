@@ -246,7 +246,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb
 .note-in { min-height: 38px; font-size: 15px; padding: 6px 10px; }
 .tr { margin: 0; font-size: .88rem; color: var(--sea); min-height: 0; }
 .tr:empty { display: none; }
-.tr.pending { color: var(--muted); }
 
 .orderbar {
   position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); z-index: 9;

@@ -621,7 +621,7 @@ function renderOrder() {
         </div>
       </div>
       <div class="mi-note" ${q ? '' : 'hidden'}>
-        <input class="note-in" data-note="${it.id}" value="${esc(l?.note || '')}" placeholder="備註（寫中文，會自動翻譯）例如：不要香菜">
+        <input class="note-in" data-note="${it.id}" value="${esc(l?.note || '')}" placeholder="備註（寫中文，出示點餐單時翻譯）例如：不要香菜">
         <p class="tr" data-tr="${it.id}"></p>
       </div>
     </div>`;
@@ -686,8 +686,7 @@ function updateBadge() {
   $('#orderBadge').textContent = n;
 }
 
-// ---- 備註翻譯 ----
-const trTimers = {};
+// ---- 備註翻譯：不即時翻，按「出示點餐單」時把還沒翻的備註合成一次請求 ----
 const lineOf = (r, key) => { const o = orderOf(r.id); return key === '__order' ? o : o.lines[key]; };
 const needsTr = (l) => !!l && !!l.note?.trim() && l.trSrc !== l.note.trim();
 
@@ -697,11 +696,7 @@ function updateTrEl(key) {
   if (!el || !r) return;
   const l = lineOf(r, key);
   const note = l?.note?.trim();
-  el.classList.remove('pending');
-  if (!note) { el.textContent = ''; return; }
-  if (l.trSrc === note) { el.textContent = `→ ${l.tr}`; return; }
-  el.classList.add('pending');
-  el.textContent = ai().apiKey ? '翻譯中…' : '（未設定 API Key，無法翻譯）';
+  el.textContent = note && l.trSrc === note && l.tr ? `→ ${l.tr}` : '';
 }
 
 function onNoteInput(key, value) {
@@ -712,8 +707,6 @@ function onNoteInput(key, value) {
   l.note = value;
   saveOrders();
   updateTrEl(key);
-  clearTimeout(trTimers[key]);
-  if (needsTr(l) && ai().apiKey) trTimers[key] = setTimeout(() => runTr([key]).catch((e) => toast(e.message, true)), 1000);
 }
 
 async function runTr(keys) {
@@ -738,7 +731,6 @@ async function openWaiter() {
     const btn = $('#btnWaiter');
     btn.disabled = true;
     btn.textContent = '翻譯備註中…';
-    keys.forEach((k) => clearTimeout(trTimers[k]));
     try {
       await runTr(keys);
     } catch (e) {

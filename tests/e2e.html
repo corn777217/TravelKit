@@ -187,10 +187,8 @@
       note.dispatchEvent(new Event('input', { bubbles: true }));
       $('#orderNote').value = '我們要分開結帳';
       $('#orderNote').dispatchEvent(new Event('input', { bubbles: true }));
-      const tr = await until(() => d.querySelector('[data-tr="__order"]').textContent.includes('［日］') && rows[0].querySelector('.tr').textContent.includes('［日］'), 5000);
-      check(!!tr, '備註自動翻譯', rows[0].querySelector('.tr').textContent);
-      const noteReq = requests.find((r) => r.body && !r.body.stream);
-      check(noteReq?.body.generation_config?.thinking_level === 'low' && /Japanese/.test(noteReq.body.system_instruction), '備註翻譯成餐廳語言（日文）');
+      await sleep(1500);
+      check(!requests.some((r) => r.body && !r.body.stream), '輸入備註時不即時翻譯');
       check($('#sumMain').textContent.includes('¥2,510'), '計算總額', $('#sumMain').textContent);
       check($('#sumSub').textContent.includes('1 份時價未計'), '時價品項另外提示', $('#sumSub').textContent);
       check($('#orderBadge').textContent === '4', '分頁徽章顯示份數', $('#orderBadge').textContent);
@@ -206,6 +204,10 @@
       const wt = $('#waiterBody').textContent;
       check(wt.includes('注文をお願いします') && wt.includes('豚骨ラーメン') && wt.includes('×2') && wt.includes('［日］不要蔥'), '店員畫面為日文並含翻譯備註');
       check(wt.includes('¥2,510'), '店員畫面顯示總額');
+      const noteReqs = requests.filter((r) => r.body && !r.body.stream);
+      check(noteReqs.length === 1 && noteReqs[0].body.input[0].text.includes('不要蔥') && noteReqs[0].body.input[0].text.includes('分開結帳'), '出示點餐單時備註合成一次請求', noteReqs.length);
+      check(noteReqs[0]?.body.generation_config?.thinking_level === 'low' && /Japanese/.test(noteReqs[0].body.system_instruction), '備註翻譯成餐廳語言（日文）');
+      check(d.querySelector('[data-tr="__order"]').textContent.includes('［日］'), '點餐頁顯示備註翻譯', d.querySelector('[data-tr="__order"]').textContent);
 
       // 匯率
       if (shot !== 'waiter') {
